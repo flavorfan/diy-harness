@@ -4,7 +4,7 @@
 
 本仓库由我手工从原始 [harness-workshop](https://github.com/TejasQ/harness-workshop) fork 而来。选择手工 fork，是希望重新梳理每一个 step，让每一步都有明确的主题和意义，能够循序渐进地理解整个 harness 是如何构建出来的，而不只是搬运最终代码。
 
-**模型迁移计划：**计划将默认 GenAI LLM model base 从 Anthropic / Claude 切换到 OpenAI Codex。默认入口 `harness.ts` 目前仍使用 Anthropic SDK、`ANTHROPIC_API_KEY` 和 Claude 模型；`harness-azureopenai.ts` 是单独的 Azure OpenAI 示例，不代表默认入口已完成迁移。
+**模型迁移计划：**计划将默认 GenAI LLM model base 从 Anthropic / Claude 切换到 OpenAI Codex。默认入口 `harness.ts` 目前仍使用 Anthropic SDK、`ANTHROPIC_API_KEY` 和 Claude 模型；`langchain-azure-openai/harness.ts` 是单独的 Azure OpenAI 示例，不代表默认入口已完成迁移。
 
 ## 环境准备
 
@@ -20,9 +20,9 @@ cp .env.example .env   # 填入 ANTHROPIC_API_KEY，或运行 `ant auth login`
 
 需要 Node.js 22 或更高版本以及 [pnpm](https://pnpm.io)。Step 6 需要 [Ollama](https://ollama.com)。Step 7 需要 Daiku script key（可在 daiku.ai 的 Developers 页面获取）。Step 8 使用 Claude Managed Agents，所有 API 账号均可使用。
 
-`harness-azureopenai.ts` 是基于 LangChain `AzureChatOpenAI` 的 Azure OpenAI 示例。将 `.env.example` 中的 `AZURE_OPENAI_API_*` 配置复制到 `.env` 并填入 Azure 资源信息后，运行 `pnpm start:azureopenai`。默认 deployment name 为 `gpt-5.4-2026-03-05`，也可以通过 `AZURE_OPENAI_API_DEPLOYMENT_NAME` 覆盖。
+`langchain-azure-openai/` 是基于 LangChain `AzureChatOpenAI` 的 Azure OpenAI 版本，包含独立的 `harness.ts`、`agent.ts`、`tools.ts` 和 `terminal.ts`。将 `.env.example` 中的 `AZURE_OPENAI_API_*` 配置复制到 `.env` 并填入 Azure 资源信息后，运行 `pnpm start:azureopenai`。默认 deployment name 为 `gpt-5.4-2026-03-05`，也可以通过 `AZURE_OPENAI_API_DEPLOYMENT_NAME` 覆盖。
 
-`AZURE_OPENAI_ENDPOINT` 和 `AZURE_OPENAI_BASE_PATH` 是可选的；如已设置，必须是完整的 HTTP(S) URL，且分别优先于 instance name 和 endpoint。无需时请从 `.env` 中删除或留空。运行 `pnpm test:llm` 可使用本地模拟服务测试配置及模型调用，不会调用真实 API。
+`AZURE_OPENAI_ENDPOINT` 和 `AZURE_OPENAI_BASE_PATH` 是可选的；如已设置，必须是完整的 HTTP(S) URL，且分别优先于 instance name 和 endpoint。无需时请从 `.env` 中删除或留空。运行 `pnpm test:azureopenai` 可运行 Azure 版本的单元测试；测试使用本地模拟服务，不会调用真实 API。
 
 ## Python Notebooks
 

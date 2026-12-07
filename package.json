@@ -4,8 +4,9 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env --import tsx harness.ts",
-    "start:azureopenai": "node --env-file-if-exists=.env --import tsx harness-azureopenai.ts",
-    "test:llm": "node --import tsx --test llm.test.ts",
+    "start:azureopenai": "node --env-file-if-exists=.env --import tsx langchain-azure-openai/harness.ts",
+    "test:llm": "node --import tsx --test langchain-azure-openai/llm.test.ts",
+    "test:azureopenai": "node --import tsx --test langchain-azure-openai/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -13,7 +14,8 @@
     "@inquirer/prompts": "8.7.4",
     "@langchain/core": "^1.5.2",
     "@langchain/openai": "^1.8.6",
-    "ora": "9.4.1"
+    "ora": "9.4.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "22.20.5",
