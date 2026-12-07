@@ -1,25 +1,28 @@
-# Build a coding agent harness from an empty loop
+# 从空循环构建 Coding Agent Harness
 
-Workshop code for AI Engineer Code Summit 2026. We start from an empty `while (true)` and build a
-harness: tools, guardrails, context, phases, any model and a new domain. Then we rent the same loop
-as an API, and see what we'd still write ourselves.
+这是 AI Engineer Code Summit 2026 的 Workshop 项目。从一个空的 `while (true)` 循环开始，逐步构建 Coding Agent Harness：加入 tools、guardrails、context、phases，支持不同模型与新的应用领域；最后把同一套 agent loop 作为 API 运行，并看看哪些部分仍需要自己实现。
 
-## Setup
+本仓库由我手工从原始 [harness-workshop](https://github.com/TejasQ/harness-workshop) fork 而来。选择手工 fork，是希望重新梳理每一个 step，让每一步都有明确的主题和意义，能够循序渐进地理解整个 harness 是如何构建出来的，而不只是搬运最终代码。
+
+**模型迁移计划：**计划将 GenAI 的 LLM model base 从 Anthropic / Claude 切换到 OpenAI Codex。目前这只是后续计划，代码尚未迁移；当前运行时仍使用 Anthropic SDK、`ANTHROPIC_API_KEY` 和 Claude 默认模型。
+
+## 环境准备
+
+如需从上游仓库开始并跟随全部 Workshop branches，可执行以下命令。如果你已经在当前手工 fork 的工作副本中，跳过 `git clone` 和 `cd` 两行即可。
 
 ```sh
 git clone https://github.com/TejasQ/harness-workshop.git
 cd harness-workshop
-for n in 0 1 2 3 4 5 6 7 8; do git branch --track $n origin/$n; done   # a local branch per step
+for n in 0 1 2 3 4 5 6 7 8; do git branch --track $n origin/$n; done   # 为每个 step 建立本地 branch
 pnpm install
-cp .env.example .env   # add ANTHROPIC_API_KEY, or run `ant auth login` instead
+cp .env.example .env   # 填入 ANTHROPIC_API_KEY，或运行 `ant auth login`
 ```
 
-Node 22 or later and [pnpm](https://pnpm.io). Step 6 needs [Ollama](https://ollama.com). Step 7 needs a Daiku script key
-(the Developers page on daiku.ai). Step 8 uses Claude Managed Agents, which every API account has.
+需要 Node.js 22 或更高版本以及 [pnpm](https://pnpm.io)。Step 6 需要 [Ollama](https://ollama.com)。Step 7 需要 Daiku script key（可在 daiku.ai 的 Developers 页面获取）。Step 8 使用 Claude Managed Agents，所有 API 账号均可使用。
 
-## Python notebooks
+## Python Notebooks
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run these commands from the repository root:
+先安装 [uv](https://docs.astral.sh/uv/getting-started/installation/)，然后在仓库根目录运行：
 
 ```sh
 uv sync
@@ -27,66 +30,64 @@ uv run python -m ipykernel install --sys-prefix --name diy-harness --display-nam
 uv run jupyter lab notebooks/
 ```
 
-`uv sync` creates the project-local `.venv` and installs the locked JupyterLab and ipykernel dependencies. In JupyterLab, select the **Python (diy-harness)** kernel for the notebook. The checked-in `notebooks/dial-api-test.ipynb` is currently empty and must be populated before it can be executed.
+`uv sync` 会创建项目本地的 `.venv` 隔离环境，并安装锁定版本的 JupyterLab 和 ipykernel。在 JupyterLab 中为 notebook 选择 **Python (diy-harness)** kernel。当前仓库中的 `notebooks/dial-api-test.ipynb` 为空，需要补充内容后才能执行。
 
-## How to follow along
+## 如何跟随 Workshop
 
-Every step is a branch: `0`, `1`, `2` … `8`. Each one adds one idea, and each idea lives in its own
-file, so a step's diff is mostly one new file. Its `CHANGELOG.md` says what changed, the prompt that
-gets you there, and what to try.
+每个 step 对应一个 branch：`0`、`1`、`2`……`8`。每一步只引入一个新概念，通常会体现在一个新增文件中。`CHANGELOG.md` 记录了每一步的变更、对应 prompt 以及可以尝试的练习。
 
-You don't need to check anything out to move forward. Stay on your own branch and build it:
+你不需要频繁切换 branch 才能继续学习。可以留在自己的 branch 上逐步实现：
 
 ```sh
-git switch -c mine main       # once: an empty project (or `0` to skip the first step)
+git switch -c mine main       # 只需执行一次：从空项目开始（或用 `0` 跳过第一步）
 ```
 
-Then, for each step:
+之后，每个 step 可以按以下流程进行：
 
-1. **Read the next entry:** `git show 3:CHANGELOG.md | head -20`
-2. **Vibe code it:** paste that entry's prompt into your coding agent.
-3. **Run it:** `pnpm start`
-4. **Compare with the reference:** `git diff 3 -- '*.ts'` shows how your version differs from mine.
-5. **See only what the step changed:** `git diff 2 3` is the whole lesson in one diff.
-6. **Commit and keep going:** `git commit -am "step 3"`
+1. **阅读下一步说明：** `git show 3:CHANGELOG.md | head -20`
+2. **使用 Vibe Coding 实现：** 将该条目中的 prompt 提交给你的 coding agent。
+3. **运行项目：** `pnpm start`
+4. **与参考实现比较：** `git diff 3 -- '*.ts'` 查看自己的实现与参考实现有何不同。
+5. **只看这一步的改动：** `git diff 2 3` 查看完整的 step diff。
+6. **提交并继续：** `git commit -am "step 3"`
 
-Fell behind or broke it? Take the reference file and carry on:
+如果进度落后或实现出现问题，可以取回参考文件继续：
 
 ```sh
-git restore --source 3 -- .   # every file as it is on branch 3, your branch stays yours
-git checkout 3                # or jump to the branch itself
+git restore --source 3 -- .   # 将所有文件还原为 branch 3 的版本，但保留当前 branch
+git checkout 3                # 或直接切换到该 branch
 ```
 
-## The branches
+## Workshop Steps
 
-| Branch | Adds | New file |
+| Branch | 新增内容 | 新文件 |
 | --- | --- | --- |
-| `0` | The empty loop: one array of messages, one call per line | `harness.ts` |
-| `1` | One tool, and the loop that runs while the model asks for tools | `agent.ts`, `tools.ts` |
-| `2` | A tool registry: read, list, write, edit, bash | `coding.ts` |
-| `3` | Guardrails: step and token caps, a gate before changes | `guardrails.ts` |
-| `4` | Context: caching, results cut at the source, compaction, cost per call | `context.ts` |
-| `5` | Phases: the same loop in a fresh context, returning a short note | `phases.ts` |
-| `6` | Any model: IBM Granite on your laptop through Ollama | `model.ts` |
-| `7` | A new domain: a real browser, logged in to your sites | `browser.ts` |
-| `8` | Rent the loop: the same tools on Claude Managed Agents | `managed.ts` |
+| `0` | 空循环：一组 messages，每轮调用一次模型 | `harness.ts` |
+| `1` | 一个 tool，以及模型请求调用 tool 时的循环逻辑 | `agent.ts`、`tools.ts` |
+| `2` | Tool registry：read、list、write、edit、bash | `coding.ts` |
+| `3` | Guardrails：step 和 token 上限，以及修改前的确认 | `guardrails.ts` |
+| `4` | Context：缓存、结果裁剪、compaction 和每次调用的成本 | `context.ts` |
+| `5` | Phases：lead agent 在新的 context 中分阶段委派任务，并返回简短说明 | `phases.ts` |
+| `6` | 支持不同模型：通过 Ollama 在本地运行 IBM Granite | `model.ts` |
+| `7` | 新应用领域：使用已登录的真实 browser | `browser.ts` |
+| `8` | 将 loop 作为服务运行：由 Claude Managed Agents 托管执行，tools 仍在本地运行 | `managed.ts` |
 
-By the end, each file holds one idea:
+完成后，每个文件各自承载一个概念：
 
-| File | The idea |
+| 文件 | 作用 |
 | --- | --- |
-| `harness.ts` | The terminal: read a line, hand it to the agent |
-| `terminal.ts` | How the terminal looks: prompts, colours, a spinner |
-| `agent.ts` | The loop: call the model, run the tools it asks for, repeat |
-| `tools.ts` | What a tool is, and how the harness finds and runs one |
-| `coding.ts`, `browser.ts` | A domain: its tools and its system prompt |
-| `guardrails.ts` | Caps on steps and tokens, and a gate before changes |
-| `context.ts` | Caching, compaction, cutting results, and the bill |
-| `phases.ts` | A lead agent that hands parts of a job to fresh agents |
-| `model.ts` | Which model, and where it runs |
-| `managed.ts` | The same loop, rented: Anthropic runs it, our tools still run here |
+| `harness.ts` | Terminal：读取输入并交给 agent |
+| `terminal.ts` | Terminal 的交互界面：提示、颜色和 spinner |
+| `agent.ts` | Agent loop：调用模型、运行模型请求的 tools，并重复执行 |
+| `tools.ts` | Tool 的定义，以及 harness 如何查找和运行 tool |
+| `coding.ts`、`browser.ts` | 应用领域：tools 和 system prompt |
+| `guardrails.ts` | Step 和 token 上限，以及修改前的确认 |
+| `context.ts` | 缓存、context 压缩、结果裁剪和成本统计 |
+| `phases.ts` | Lead agent 将任务分派给使用独立 context 的 agents |
+| `model.ts` | 选择使用哪个模型，以及模型运行的位置 |
+| `managed.ts` | 托管版本：Anthropic 负责运行 agent loop，tools 仍在本地执行 |
 
-`git log --oneline 8` shows the whole path.
+运行 `git log --oneline 8` 可以查看完整的开发过程。
 
 ## License
 
