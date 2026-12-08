@@ -20,7 +20,7 @@ cp .env.example .env   # 填入 ANTHROPIC_API_KEY，或运行 `ant auth login`
 
 需要 Node.js 22 或更高版本以及 [pnpm](https://pnpm.io)。Step 6 需要 [Ollama](https://ollama.com)。Step 7 需要 Daiku script key（可在 daiku.ai 的 Developers 页面获取）。Step 8 使用 Claude Managed Agents，所有 API 账号均可使用。
 
-`langchain-azure-openai/` 是基于 LangChain `AzureChatOpenAI` 的 Azure OpenAI 版本，包含独立的 `harness.ts`、`agent.ts`、`tools.ts`、`coding.ts` 和 `terminal.ts`。`coding.ts` 提供 `read_file`、`list_files`、`write_file`、`edit_file` 和 `bash`；其中写文件、编辑文件和运行 shell 命令会直接更改本地环境，请只在信任的工作目录使用。将 `.env.example` 中的 `AZURE_OPENAI_API_*` 配置复制到 `.env` 并填入 Azure 资源信息后，运行 `pnpm start:azureopenai`。默认 deployment name 为 `gpt-5.4-2026-03-05`，也可以通过 `AZURE_OPENAI_API_DEPLOYMENT_NAME` 覆盖。
+`langchain-azure-openai/` 是基于 LangChain `AzureChatOpenAI` 的 Azure OpenAI 版本，包含独立的 `harness.ts`、`agent.ts`、`tools.ts`、`coding.ts`、`guardrails.ts` 和 `terminal.ts`。`coding.ts` 提供 `read_file`、`list_files`、`write_file`、`edit_file` 和 `bash`；写文件、编辑文件和运行 shell 命令前需要确认。每个任务最多调用模型 25 次或累计 300,000 tokens；服务未返回 token 用量时会停止。将 `.env.example` 中的 `AZURE_OPENAI_API_*` 配置复制到 `.env` 并填入 Azure 资源信息后，运行 `pnpm start:azureopenai`。默认 deployment name 为 `gpt-5.4-2026-03-05`，也可以通过 `AZURE_OPENAI_API_DEPLOYMENT_NAME` 覆盖。
 
 `AZURE_OPENAI_ENDPOINT` 和 `AZURE_OPENAI_BASE_PATH` 是可选的；如已设置，必须是完整的 HTTP(S) URL，且分别优先于 instance name 和 endpoint。无需时请从 `.env` 中删除或留空。运行 `pnpm test:azureopenai` 可运行 Azure 版本的单元测试；测试使用本地模拟服务，不会调用真实 API。
 

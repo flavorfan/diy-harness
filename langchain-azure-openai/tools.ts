@@ -1,5 +1,7 @@
 import { tool as langchainTool } from "@langchain/core/tools";
 import { z } from "zod";
+import { gate } from "./guardrails.js";
+import type { confirm } from "./terminal.js";
 
 export type Input = Record<string, string>;
 
@@ -24,10 +26,13 @@ export async function runTool(
   tools: Tool[],
   name: string,
   input: Record<string, unknown>,
+  ask?: typeof confirm,
 ): Promise<string> {
   const found = tools.find((entry) => entry.name === name);
   if (!found) throw new Error(`No tool called ${name}`);
-  const result = await found.invoke(found.schema.parse(input));
+  const parsed = found.schema.parse(input);
+  await gate(name, parsed, ask);
+  const result = await found.invoke(parsed);
   if (typeof result !== "string")
     throw new Error(`Tool ${name} returned a non-string result`);
   return result;

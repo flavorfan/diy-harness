@@ -44,6 +44,7 @@ test("agent executes a requested tool and sends its result back to the model", a
       object: "chat.completion",
       created: 0,
       model: "test-model",
+      usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
       choices: [{ index: 0, message, finish_reason: callCount === 1 ? "tool_calls" : "stop" }],
     }));
   });
@@ -67,7 +68,7 @@ test("agent executes a requested tool and sends its result back to the model", a
     process.env.LANGSMITH_TRACING = "false";
 
     const messages: BaseMessage[] = [new HumanMessage("Read package.json")];
-    await runAgent(messages, () => {});
+    await runAgent(messages, () => {}, async () => false);
 
     assert.equal(messages.length, 6);
     assert.equal(messages.at(-1)?.text, "I read the package file.");
@@ -77,10 +78,12 @@ test("agent executes a requested tool and sends its result back to the model", a
     const toolResults = requests[1].messages.filter((message) => message.role === "tool");
     assert.deepEqual(toolResults.map((item) => item.tool_call_id), ["call_read_file", "call_bash", "call_invalid"]);
     assert.match(String(toolResults[0].content), /"name": "harness-workshop"/);
-    assert.equal(toolResults[1].content, "agent-test");
+    assert.match(String(toolResults[1].content), /person said no/);
     assert.match(String(toolResults[2].content), /content/);
     assert.ok(isToolMessage(messages[4]));
     assert.equal(messages[4].status, "error");
+    assert.ok(isToolMessage(messages[3]));
+    assert.equal(messages[3].status, "error");
   } finally {
     if (previous.key === undefined) delete process.env.AZURE_OPENAI_API_KEY;
     else process.env.AZURE_OPENAI_API_KEY = previous.key;

@@ -1,6 +1,6 @@
 // The terminal: how the harness looks. Prompts, colours and a spinner all live in this one file, so
 // the files that teach the agent stay plain text.
-import { input } from "@inquirer/prompts";
+import { input, confirm as yesNo } from "@inquirer/prompts";
 import { styleText } from "node:util";
 import ora from "ora";
 
@@ -37,4 +37,17 @@ function paint(part: string): string {
     : mark.startsWith("!") ? styleText("red", text)
     : text;
   return styleText("dim", bar) + look;
+}
+
+export async function confirm(question: string): Promise<boolean> {
+  spinner.stop();
+  try {
+    const yes = await yesNo({ message: question, default: false });
+    spinner.start();
+    return yes;
+  } catch (error) {
+    spinner.stop();
+    if (error instanceof Error && error.name === "ExitPromptError") process.exit(0);
+    throw error;
+  }
 }
