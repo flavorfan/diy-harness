@@ -3,12 +3,36 @@
 import Anthropic from "@anthropic-ai/sdk";
 
 export type Input = Record<string, string>;
-export type Tool = { definition: Anthropic.Tool; run: (input: Input) => Promise<string> };
+export type Tool = {
+  definition: Anthropic.Tool;
+  run: (input: Input) => Promise<string>;
+};
 
 // Every field is a required string, described in a few words. The descriptions are prompts.
-export function tool(name: string, description: string, fields: Input, run: Tool["run"]): Tool {
-  const properties = Object.fromEntries(Object.entries(fields).map(([key, about]) => [key, { type: "string", description: about }]));
-  return { definition: { name, description, input_schema: { type: "object", properties, required: Object.keys(fields) } }, run };
+export function tool(
+  name: string,
+  description: string,
+  fields: Input,
+  run: Tool["run"],
+): Tool {
+  const properties = Object.fromEntries(
+    Object.entries(fields).map(([key, about]) => [
+      key,
+      { type: "string", description: about },
+    ]),
+  );
+  return {
+    definition: {
+      name,
+      description,
+      input_schema: {
+        type: "object",
+        properties,
+        required: Object.keys(fields),
+      },
+    },
+    run,
+  };
 }
 
 export async function runTool(tools: Tool[], name: string, input: Input) {

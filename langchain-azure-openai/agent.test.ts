@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
-import { HumanMessage } from "@langchain/core/messages";
+import { HumanMessage, isToolMessage, type BaseMessage } from "@langchain/core/messages";
 import { runAgent } from "./agent.js";
 
 test("agent executes a requested tool and sends its result back to the model", async () => {
@@ -18,11 +18,23 @@ test("agent executes a requested tool and sends its result back to the model", a
       ? {
           role: "assistant",
           content: null,
-          tool_calls: [{
-            id: "call_read_file",
-            type: "function",
-            function: { name: "read_file", arguments: JSON.stringify({ path: "package.json" }) },
-          }],
+          tool_calls: [
+            {
+              id: "call_read_file",
+              type: "function",
+              function: { name: "read_file", arguments: JSON.stringify({ path: "package.json" }) },
+            },
+            {
+              id: "call_bash",
+              type: "function",
+              function: { name: "bash", arguments: JSON.stringify({ command: "printf 'agent-test'" }) },
+            },
+            {
+              id: "call_invalid",
+              type: "function",
+              function: { name: "write_file", arguments: JSON.stringify({ path: "unused" }) },
+            },
+          ],
         }
       : { role: "assistant", content: "I read the package file." };
 
@@ -54,15 +66,21 @@ test("agent executes a requested tool and sends its result back to the model", a
     process.env.AZURE_OPENAI_ENDPOINT = `http://127.0.0.1:${address.port}`;
     process.env.LANGSMITH_TRACING = "false";
 
-    const messages = [new HumanMessage("Read package.json")];
+    const messages: BaseMessage[] = [new HumanMessage("Read package.json")];
     await runAgent(messages, () => {});
 
-    assert.equal(messages.length, 4);
+    assert.equal(messages.length, 6);
     assert.equal(messages.at(-1)?.text, "I read the package file.");
-    assert.equal(requests[0].tools[0].function.name, "read_file");
-    const toolResult = requests[1].messages.find((message) => message.role === "tool");
-    assert.equal(toolResult?.tool_call_id, "call_read_file");
-    assert.match(String(toolResult?.content), /"name": "harness-workshop"/);
+    assert.deepEqual(requests[0].tools.map((item) => item.function.name), [
+      "read_file", "list_files", "write_file", "edit_file", "bash",
+    ]);
+    const toolResults = requests[1].messages.filter((message) => message.role === "tool");
+    assert.deepEqual(toolResults.map((item) => item.tool_call_id), ["call_read_file", "call_bash", "call_invalid"]);
+    assert.match(String(toolResults[0].content), /"name": "harness-workshop"/);
+    assert.equal(toolResults[1].content, "agent-test");
+    assert.match(String(toolResults[2].content), /content/);
+    assert.ok(isToolMessage(messages[4]));
+    assert.equal(messages[4].status, "error");
   } finally {
     if (previous.key === undefined) delete process.env.AZURE_OPENAI_API_KEY;
     else process.env.AZURE_OPENAI_API_KEY = previous.key;
