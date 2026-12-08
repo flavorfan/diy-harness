@@ -1,6 +1,7 @@
 import type { BaseMessage, ToolCall } from "@langchain/core/messages";
-import { ToolMessage } from "@langchain/core/messages";
-import { TOOLS } from "./coding.js";
+import { SystemMessage, ToolMessage } from "@langchain/core/messages";
+import { SYSTEM, TOOLS } from "./coding.js";
+import { reportUsage } from "./context.js";
 import { budget } from "./guardrails.js";
 import { getLLM } from "./llm.js";
 import { log, type confirm } from "./terminal.js";
@@ -19,15 +20,8 @@ export async function runAgent(
       write(`\n! stopped after ${used}. Say "go on" to continue.`);
       return;
     }
-    const response = await model.invoke(messages);
-    const usage = response.usage_metadata;
-    const total = usage?.total_tokens;
-    if (typeof total !== "number" || !Number.isFinite(total) || total < 0) {
-      throw new Error(
-        "Model response is missing valid token usage; cannot enforce the token budget.",
-      );
-    }
-    used.count(total);
+    const response = await model.invoke([new SystemMessage(SYSTEM), ...messages]);
+    used.count(reportUsage(response.usage_metadata, write));
     messages.push(response);
     const calls = response.tool_calls ?? [];
 

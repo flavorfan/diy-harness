@@ -72,6 +72,11 @@ test("agent executes a requested tool and sends its result back to the model", a
 
     assert.equal(messages.length, 6);
     assert.equal(messages.at(-1)?.text, "I read the package file.");
+    assert.equal(requests[0].messages[0].role, "system");
+    assert.equal(
+      requests[0].messages[0].content,
+      "You are a coding agent working in the current folder. Read before you edit. Keep answers short.",
+    );
     assert.deepEqual(requests[0].tools.map((item) => item.function.name), [
       "read_file", "list_files", "write_file", "edit_file", "bash",
     ]);
@@ -84,6 +89,14 @@ test("agent executes a requested tool and sends its result back to the model", a
     assert.equal(messages[4].status, "error");
     assert.ok(isToolMessage(messages[3]));
     assert.equal(messages[3].status, "error");
+    assert.ok(
+      requests[1].messages.some(
+        (message) =>
+          message.role === "system" &&
+          message.content ===
+            "You are a coding agent working in the current folder. Read before you edit. Keep answers short.",
+      ),
+    );
   } finally {
     if (previous.key === undefined) delete process.env.AZURE_OPENAI_API_KEY;
     else process.env.AZURE_OPENAI_API_KEY = previous.key;

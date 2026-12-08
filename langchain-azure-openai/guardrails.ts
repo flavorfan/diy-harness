@@ -22,8 +22,12 @@ export function budget() {
 }
 
 // A no becomes an error the model can see, so it asks instead of trying again.
-export async function gate(name: string, input: Input) {
+export async function gate(
+  name: string,
+  input: Input,
+  ask: typeof confirm = confirm,
+) {
   if (!ASK_FIRST.has(name)) return;
-  if (!(await confirm(`allow ${name} ${JSON.stringify(input)}?`)))
+  if (!(await ask(`allow ${name} ${JSON.stringify(input)}?`)))
     throw new Error("The person said no. Ask them what to do instead.");
 }

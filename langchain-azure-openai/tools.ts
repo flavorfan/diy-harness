@@ -1,5 +1,6 @@
 import { tool as langchainTool } from "@langchain/core/tools";
 import { z } from "zod";
+import { fit } from "./context.js";
 import { gate } from "./guardrails.js";
 import type { confirm } from "./terminal.js";
 
@@ -35,5 +36,5 @@ export async function runTool(
   const result = await found.invoke(parsed);
   if (typeof result !== "string")
     throw new Error(`Tool ${name} returned a non-string result`);
-  return result;
+  return fit(result);
 }

@@ -2,6 +2,9 @@ import { execSync } from "node:child_process";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { tool, type Tool } from "./tools.js";
 
+export const SYSTEM =
+  "You are a coding agent working in the current folder. Read before you edit. Keep answers short.";
+
 export const TOOLS: Tool[] = [
   tool(
     "read_file",

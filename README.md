@@ -70,7 +70,7 @@ git checkout 3                # 或直接切换到该 branch
 | `1` | 一个 tool，以及模型请求调用 tool 时的循环逻辑 | `agent.ts`、`tools.ts` |
 | `2` | Tool registry：read、list、write、edit、bash | `coding.ts` |
 | `3` | Guardrails：step 和 token 上限，以及修改前的确认 | `guardrails.ts` |
-| `4` | Context：缓存、结果裁剪、compaction 和每次调用的成本 | `context.ts` |
+| `4` | Context：Anthropic 缓存、结果裁剪、compaction 和成本统计；Azure OpenAI 固定 system prompt、结果裁剪和 token 用量 | `context.ts` |
 | `5` | Phases：lead agent 在新的 context 中分阶段委派任务，并返回简短说明 | `phases.ts` |
 | `6` | 支持不同模型：通过 Ollama 在本地运行 IBM Granite | `model.ts` |
 | `7` | 新应用领域：使用已登录的真实 browser | `browser.ts` |
@@ -86,7 +86,7 @@ git checkout 3                # 或直接切换到该 branch
 | `tools.ts` | Tool 的定义，以及 harness 如何查找和运行 tool |
 | `coding.ts`、`browser.ts` | 应用领域：tools 和 system prompt |
 | `guardrails.ts` | Step 和 token 上限，以及修改前的确认 |
-| `context.ts` | 缓存、context 压缩、结果裁剪和成本统计 |
+| `context.ts` | Anthropic 缓存、context 压缩、结果裁剪和成本统计；Azure OpenAI 结果裁剪和 token 用量统计 |
 | `phases.ts` | Lead agent 将任务分派给使用独立 context 的 agents |
 | `model.ts` | 选择使用哪个模型，以及模型运行的位置 |
 | `managed.ts` | 托管版本：Anthropic 负责运行 agent loop，tools 仍在本地执行 |

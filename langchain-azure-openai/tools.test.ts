@@ -40,6 +40,21 @@ test("bash returns command output and surfaces failures", async () => {
   await assert.rejects(runTool(TOOLS, "bash", { command: "exit 1" }, approve));
 });
 
+test("tool results are capped before being added to the conversation", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "harness-context-"));
+  try {
+    const path = join(dir, "large.txt");
+    await writeFile(path, "x".repeat(12_001));
+    const output = await runTool(TOOLS, "read_file", { path });
+    assert.equal(
+      output,
+      `${"x".repeat(12_000)}\n[cut: 1 more characters. Ask for a smaller part.]`,
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("guard denies changes and does not prompt for read-only tools", async () => {
   const dir = await mkdtemp(join(tmpdir(), "harness-gate-"));
   try {

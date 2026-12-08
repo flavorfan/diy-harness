@@ -8,6 +8,7 @@ import { runAgent } from "./agent.js";
 test("agent enforces per-task budgets and rejects missing token usage", async () => {
   let callCount = 0;
   let tokens: number | undefined = 1;
+  let cachedTokens = 0;
   let finishReason = "tool_calls";
   const server = createServer((request, response) => {
     request.resume();
@@ -18,7 +19,14 @@ test("agent enforces per-task budgets and rejects missing token usage", async ()
       object: "chat.completion",
       created: 0,
       model: "test-model",
-      ...(tokens === undefined ? {} : { usage: { prompt_tokens: tokens, completion_tokens: 0, total_tokens: tokens } }),
+      ...(tokens === undefined ? {} : {
+        usage: {
+          prompt_tokens: tokens,
+          completion_tokens: 0,
+          total_tokens: tokens,
+          prompt_tokens_details: { cached_tokens: cachedTokens },
+        },
+      }),
       choices: [{
         index: 0,
         message: finishReason === "tool_calls" ? {
@@ -66,7 +74,19 @@ test("agent enforces per-task budgets and rejects missing token usage", async ()
     assert.equal(callCount, 1);
     assert.equal(messages.length, 1);
 
+    tokens = 10;
+    cachedTokens = 4;
+    const usageLogs: string[] = [];
+    finishReason = "stop";
+    await runAgent([new HumanMessage("Hello")], (line) => usageLogs.push(line));
+    assert.ok(
+      usageLogs.some((line) =>
+        line.includes("10 prompt tokens (4 cached), 0 completion tokens"),
+      ),
+    );
+
     tokens = 1;
+    cachedTokens = 0;
     for (const [reason, warning] of [["length", "cut off"], ["refusal", "declined"]] as const) {
       finishReason = reason;
       const logs: string[] = [];
