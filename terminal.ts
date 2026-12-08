@@ -1,6 +1,6 @@
 // The terminal: how the harness looks. Prompts, colours and a spinner all live in this one file, so
 // the files that teach the agent stay plain text.
-import { input } from "@inquirer/prompts";
+import { input, confirm as yesNo } from "@inquirer/prompts";
 import { styleText } from "node:util";
 import ora from "ora";
 
@@ -25,10 +25,24 @@ export function log(line: string) {
 function paint(part: string) {
   const [, bar = "", text = ""] = /^(\s*│ )?(.*)$/.exec(part) ?? [];
   const mark = text.trimStart();
-  const look = mark.startsWith("ai>") ? styleText("cyan", text)
-    : mark.startsWith("↳") ? styleText("yellow", text)
-    : mark.startsWith("·") ? styleText("dim", text)
-    : mark.startsWith("!") ? styleText("red", text)
-    : text;
+  const look = mark.startsWith("ai>")
+    ? styleText("cyan", text)
+    : mark.startsWith("↳")
+      ? styleText("yellow", text)
+      : mark.startsWith("·")
+        ? styleText("dim", text)
+        : mark.startsWith("!")
+          ? styleText("red", text)
+          : text;
   return styleText("dim", bar) + look;
+}
+
+// A yes or no from the person, for the gate.
+export async function confirm(question: string) {
+  spinner.stop();
+  const yes = await yesNo({ message: question, default: false }).catch(() =>
+    process.exit(0),
+  );
+  spinner.start();
+  return yes;
 }

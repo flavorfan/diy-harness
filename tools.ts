@@ -1,6 +1,7 @@
 // What a tool is: a definition the model reads, and a function the harness runs when it asks.
 // The model never touches the disk. It asks; your code decides.
 import Anthropic from "@anthropic-ai/sdk";
+import { gate } from "./guardrails.ts";
 
 export type Input = Record<string, string>;
 export type Tool = {
@@ -38,5 +39,6 @@ export function tool(
 export async function runTool(tools: Tool[], name: string, input: Input) {
   const found = tools.find((entry) => entry.definition.name === name);
   if (!found) throw new Error(`No tool called ${name}`);
+  await gate(name, input);
   return await found.run(input);
 }
