@@ -37,7 +37,13 @@ let spent = 0;
 
 // Print what one call cost, and return the tokens it used for the budget.
 export function cost(
-  usage: Anthropic.Beta.BetaUsage,
+  usage: Pick<
+    Anthropic.Beta.BetaUsage,
+    | "input_tokens"
+    | "output_tokens"
+    | "cache_creation_input_tokens"
+    | "cache_read_input_tokens"
+  >,
   log: (line: string) => void,
 ) {
   const prompt =
