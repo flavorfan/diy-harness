@@ -4,7 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { fit } from "./context.ts";
 import { gate } from "./guardrails.ts";
 
-export type Input = Record<string, string>;
+export type Input = Record<string, unknown>;
 export type Tool = {
   definition: Anthropic.Beta.BetaTool;
   run: (input: Input) => Promise<string>;
@@ -14,8 +14,8 @@ export type Tool = {
 export function tool(
   name: string,
   description: string,
-  fields: Input,
-  run: Tool["run"],
+  fields: Record<string, string>,
+  run: (input: Record<string, string>) => Promise<string>,
 ): Tool {
   const properties = Object.fromEntries(
     Object.entries(fields).map(([key, about]) => [
@@ -33,7 +33,7 @@ export function tool(
         required: Object.keys(fields),
       },
     },
-    run,
+    run: (input) => run(input as Record<string, string>),
   };
 }
 
