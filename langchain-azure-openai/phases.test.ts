@@ -64,7 +64,7 @@ test("phases isolate history, retain guardrails, and share the task budget", asy
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  const names = ["AZURE_OPENAI_API_KEY", "AZURE_OPENAI_API_VERSION", "AZURE_OPENAI_API_DEPLOYMENT_NAME", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_BASE_PATH", "LANGSMITH_TRACING"] as const;
+  const names = ["AZURE_OPENAI_API_KEY", "AZURE_OPENAI_API_VERSION", "AZURE_OPENAI_API_DEPLOYMENT_NAME", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_BASE_PATH", "AZURE_HARNESS_PROVIDER", "LANGSMITH_TRACING"] as const;
   const previous = new Map(names.map((name) => [name, process.env[name]]));
   try {
     const address = server.address();
@@ -74,6 +74,7 @@ test("phases isolate history, retain guardrails, and share the task budget", asy
     process.env.AZURE_OPENAI_API_DEPLOYMENT_NAME = "test-deployment";
     process.env.AZURE_OPENAI_ENDPOINT = `http://127.0.0.1:${address.port}`;
     delete process.env.AZURE_OPENAI_BASE_PATH;
+    delete process.env.AZURE_HARNESS_PROVIDER;
     process.env.LANGSMITH_TRACING = "false";
 
     const logs: string[] = [];

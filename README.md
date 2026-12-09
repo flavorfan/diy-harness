@@ -26,6 +26,14 @@ cp .env.example .env   # 填入 ANTHROPIC_API_KEY，或运行 `ant auth login`
 
 Azure 版本的 lead agent 可以通过 `run_phase` 将多部分任务交给独立的 phase。每个 phase 只接收自己的任务说明，使用普通 coding tools，不能继续派生 phase，并向 lead 返回简短说明；文件系统仍然共享，写入和 shell 操作仍需确认。每个用户回合的 lead 和所有 phase 共享 25 次模型调用、300,000 tokens 的预算，达到任一上限后不再调用模型；下一回合重新计数。
 
+该版本也可通过 LangChain 的 Ollama 集成运行支持 tool calling 的本地模型。先启动 Ollama 并执行 `ollama pull granite4:tiny-h`，然后运行：
+
+```sh
+AZURE_HARNESS_PROVIDER=ollama OLLAMA_MODEL=granite4:tiny-h pnpm start:azureopenai
+```
+
+`AZURE_HARNESS_PROVIDER` 默认为 `azure`；`ollama` 模式不需要 Azure 凭据，`OLLAMA_MODEL` 默认为 `granite4:tiny-h`，`OLLAMA_URL` 默认为 `http://localhost:11434`。Ollama 模式沿用同一套工具、确认、phase 和共享预算；服务未返回有效 token 用量时同样停止。`MODEL` 仍只用于默认的 Anthropic 入口。
+
 ## Python Notebooks
 
 先安装 [uv](https://docs.astral.sh/uv/getting-started/installation/)，然后在仓库根目录运行：

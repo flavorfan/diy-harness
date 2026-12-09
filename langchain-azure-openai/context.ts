@@ -4,6 +4,17 @@ const MAX_RESULT = 12_000;
 
 export class UsageError extends Error {}
 
+// ChatOllama replaces missing counters with zero in usage_metadata.
+export function validateOllamaUsage(metadata: Record<string, unknown>): void {
+  for (const field of ["prompt_eval_count", "eval_count"]) {
+    const value = metadata[field];
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
+      throw new UsageError(
+        `Ollama response is missing valid token usage (${field}); cannot enforce the token budget.`,
+      );
+  }
+}
+
 export function fit(output: string): string {
   if (output.length <= MAX_RESULT) return output;
   return `${output.slice(0, MAX_RESULT)}\n[cut: ${

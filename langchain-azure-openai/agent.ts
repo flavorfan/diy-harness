@@ -1,6 +1,7 @@
 import type { BaseMessage, ToolCall } from "@langchain/core/messages";
 import { SystemMessage, ToolMessage } from "@langchain/core/messages";
-import { reportUsage, UsageError } from "./context.js";
+import { ChatOllama } from "@langchain/ollama";
+import { reportUsage, UsageError, validateOllamaUsage } from "./context.js";
 import type { budget } from "./guardrails.js";
 import { getLLM } from "./llm.js";
 import type { confirm, log } from "./terminal.js";
@@ -18,7 +19,8 @@ export async function runAgent(
   messages: BaseMessage[],
   agent: Agent,
 ): Promise<string> {
-  const model = getLLM().bindTools(agent.tools);
+  const llm = getLLM();
+  const model = llm.bindTools(agent.tools);
   const used = agent.budget;
   let last = "";
 
@@ -28,6 +30,7 @@ export async function runAgent(
       return `${last}${last ? "\n" : ""}[stopped at the cap: ${used}]`;
     }
     const response = await model.invoke([new SystemMessage(agent.system), ...messages]);
+    if (llm instanceof ChatOllama) validateOllamaUsage(response.response_metadata);
     used.count(reportUsage(response.usage_metadata, agent.log));
     messages.push(response);
     const calls = response.tool_calls ?? [];

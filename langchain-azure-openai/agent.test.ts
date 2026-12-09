@@ -59,6 +59,7 @@ test("agent executes a requested tool and sends its result back to the model", a
     deployment: process.env.AZURE_OPENAI_API_DEPLOYMENT_NAME,
     endpoint: process.env.AZURE_OPENAI_ENDPOINT,
     tracing: process.env.LANGSMITH_TRACING,
+    provider: process.env.AZURE_HARNESS_PROVIDER,
   };
   try {
     const address = server.address();
@@ -68,6 +69,7 @@ test("agent executes a requested tool and sends its result back to the model", a
     process.env.AZURE_OPENAI_API_DEPLOYMENT_NAME = "test-deployment";
     process.env.AZURE_OPENAI_ENDPOINT = `http://127.0.0.1:${address.port}`;
     process.env.LANGSMITH_TRACING = "false";
+    delete process.env.AZURE_HARNESS_PROVIDER;
 
     const messages: BaseMessage[] = [new HumanMessage("Read package.json")];
     await runAgent(messages, {
@@ -112,6 +114,8 @@ test("agent executes a requested tool and sends its result back to the model", a
     else process.env.AZURE_OPENAI_ENDPOINT = previous.endpoint;
     if (previous.tracing === undefined) delete process.env.LANGSMITH_TRACING;
     else process.env.LANGSMITH_TRACING = previous.tracing;
+    if (previous.provider === undefined) delete process.env.AZURE_HARNESS_PROVIDER;
+    else process.env.AZURE_HARNESS_PROVIDER = previous.provider;
     server.close();
     await once(server, "close");
   }

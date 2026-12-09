@@ -1,4 +1,5 @@
 import { AzureChatOpenAI } from "@langchain/openai";
+import { ChatOllama } from "@langchain/ollama";
 
 function requiredEnv(name: string): string {
   const value = process.env[name];
@@ -15,7 +16,17 @@ function optionalUrl(name: string): string | undefined {
   return value;
 }
 
-export function getLLM(): AzureChatOpenAI {
+export function getLLM(): AzureChatOpenAI | ChatOllama {
+  const provider = process.env.AZURE_HARNESS_PROVIDER || "azure";
+  if (provider === "ollama") {
+    return new ChatOllama({
+      model: process.env.OLLAMA_MODEL || "granite4:tiny-h",
+      baseUrl: optionalUrl("OLLAMA_URL") ?? "http://localhost:11434",
+    });
+  }
+  if (provider !== "azure")
+    throw new Error(`Unknown AZURE_HARNESS_PROVIDER: ${provider}. Use "azure" or "ollama".`);
+
   const azureOpenAIApiKey = requiredEnv("AZURE_OPENAI_API_KEY");
   const azureOpenAIApiVersion = requiredEnv("AZURE_OPENAI_API_VERSION");
   const azureOpenAIBasePath = optionalUrl("AZURE_OPENAI_BASE_PATH");

@@ -11,6 +11,9 @@ const envNames = [
   "AZURE_OPENAI_API_DEPLOYMENT_NAME",
   "AZURE_OPENAI_ENDPOINT",
   "AZURE_OPENAI_BASE_PATH",
+  "AZURE_HARNESS_PROVIDER",
+  "OLLAMA_MODEL",
+  "OLLAMA_URL",
   "LANGSMITH_TRACING",
 ] as const;
 
@@ -49,6 +52,15 @@ test("invalid endpoint is reported before making a request", async () => {
       assert.throws(() => getLLM(), /AZURE_OPENAI_ENDPOINT must be a valid HTTP\(S\) URL/);
     },
   );
+});
+
+test("unknown provider and invalid Ollama URL are rejected", async () => {
+  await withEnv({ AZURE_HARNESS_PROVIDER: "other" }, () => {
+    assert.throws(() => getLLM(), /Unknown AZURE_HARNESS_PROVIDER/);
+  });
+  await withEnv({ AZURE_HARNESS_PROVIDER: "ollama", OLLAMA_URL: "invalid" }, () => {
+    assert.throws(() => getLLM(), /OLLAMA_URL must be a valid HTTP\(S\) URL/);
+  });
 });
 
 test("configured endpoint can invoke the deployment without an instance name", async () => {
