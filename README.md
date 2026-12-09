@@ -24,6 +24,8 @@ cp .env.example .env   # 填入 ANTHROPIC_API_KEY，或运行 `ant auth login`
 
 `AZURE_OPENAI_ENDPOINT` 和 `AZURE_OPENAI_BASE_PATH` 是可选的；如已设置，必须是完整的 HTTP(S) URL，且分别优先于 instance name 和 endpoint。无需时请从 `.env` 中删除或留空。运行 `pnpm test:azureopenai` 可运行 Azure 版本的单元测试；测试使用本地模拟服务，不会调用真实 API。
 
+Azure 版本的 lead agent 可以通过 `run_phase` 将多部分任务交给独立的 phase。每个 phase 只接收自己的任务说明，使用普通 coding tools，不能继续派生 phase，并向 lead 返回简短说明；文件系统仍然共享，写入和 shell 操作仍需确认。每个用户回合的 lead 和所有 phase 共享 25 次模型调用、300,000 tokens 的预算，达到任一上限后不再调用模型；下一回合重新计数。
+
 ## Python Notebooks
 
 先安装 [uv](https://docs.astral.sh/uv/getting-started/installation/)，然后在仓库根目录运行：

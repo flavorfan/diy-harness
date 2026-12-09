@@ -3,7 +3,13 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { HumanMessage, type BaseMessage } from "@langchain/core/messages";
-import { runAgent } from "./agent.js";
+import { runAgent, type Agent } from "./agent.js";
+import { SYSTEM, TOOLS } from "./coding.js";
+import { budget } from "./guardrails.js";
+
+function agent(log: Agent["log"]): Agent {
+  return { system: SYSTEM, tools: TOOLS, log, budget: budget() };
+}
 
 test("agent enforces per-task budgets and rejects missing token usage", async () => {
   let callCount = 0;
@@ -61,7 +67,7 @@ test("agent enforces per-task budgets and rejects missing token usage", async ()
       tokens = usage;
       const messages: BaseMessage[] = [new HumanMessage("Read package.json")];
       const logs: string[] = [];
-      await runAgent(messages, (line) => logs.push(line));
+      await runAgent(messages, agent((line) => logs.push(line)));
       assert.equal(callCount, expectedCalls);
       assert.equal(messages.length, 1 + expectedCalls * 2);
       assert.match(logs.at(-1) ?? "", /stopped after .*Say "go on" to continue/);
@@ -70,7 +76,7 @@ test("agent enforces per-task budgets and rejects missing token usage", async ()
     callCount = 0;
     tokens = undefined;
     const messages: BaseMessage[] = [new HumanMessage("Read package.json")];
-    await assert.rejects(runAgent(messages, () => {}), /missing valid token usage/);
+    await assert.rejects(runAgent(messages, agent(() => {})), /missing valid token usage/);
     assert.equal(callCount, 1);
     assert.equal(messages.length, 1);
 
@@ -78,7 +84,7 @@ test("agent enforces per-task budgets and rejects missing token usage", async ()
     cachedTokens = 4;
     const usageLogs: string[] = [];
     finishReason = "stop";
-    await runAgent([new HumanMessage("Hello")], (line) => usageLogs.push(line));
+    await runAgent([new HumanMessage("Hello")], agent((line) => usageLogs.push(line)));
     assert.ok(
       usageLogs.some((line) =>
         line.includes("10 prompt tokens (4 cached), 0 completion tokens"),
@@ -90,7 +96,7 @@ test("agent enforces per-task budgets and rejects missing token usage", async ()
     for (const [reason, warning] of [["length", "cut off"], ["refusal", "declined"]] as const) {
       finishReason = reason;
       const logs: string[] = [];
-      await runAgent([new HumanMessage("Hello")], (line) => logs.push(line));
+      await runAgent([new HumanMessage("Hello")], agent((line) => logs.push(line)));
       assert.ok(logs.some((line) => line.includes(warning)));
     }
   } finally {

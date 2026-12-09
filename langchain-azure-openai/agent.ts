@@ -1,62 +1,72 @@
 import type { BaseMessage, ToolCall } from "@langchain/core/messages";
 import { SystemMessage, ToolMessage } from "@langchain/core/messages";
-import { SYSTEM, TOOLS } from "./coding.js";
-import { reportUsage } from "./context.js";
-import { budget } from "./guardrails.js";
+import { reportUsage, UsageError } from "./context.js";
+import type { budget } from "./guardrails.js";
 import { getLLM } from "./llm.js";
-import { log, type confirm } from "./terminal.js";
-import { runTool } from "./tools.js";
+import type { confirm, log } from "./terminal.js";
+import { runTool, type Tool } from "./tools.js";
+
+export type Agent = {
+  system: string;
+  tools: Tool[];
+  log: typeof log;
+  ask?: typeof confirm;
+  budget: ReturnType<typeof budget>;
+};
 
 export async function runAgent(
   messages: BaseMessage[],
-  write: typeof log = log,
-  ask?: typeof confirm,
-): Promise<void> {
-  const model = getLLM().bindTools(TOOLS);
-  const used = budget();
+  agent: Agent,
+): Promise<string> {
+  const model = getLLM().bindTools(agent.tools);
+  const used = agent.budget;
+  let last = "";
 
   while (true) {
     if (used.spent()) {
-      write(`\n! stopped after ${used}. Say "go on" to continue.`);
-      return;
+      agent.log(`\n! stopped after ${used}. Say "go on" to continue.`);
+      return `${last}${last ? "\n" : ""}[stopped at the cap: ${used}]`;
     }
-    const response = await model.invoke([new SystemMessage(SYSTEM), ...messages]);
-    used.count(reportUsage(response.usage_metadata, write));
+    const response = await model.invoke([new SystemMessage(agent.system), ...messages]);
+    used.count(reportUsage(response.usage_metadata, agent.log));
     messages.push(response);
     const calls = response.tool_calls ?? [];
 
-    if (response.text) write(`\nai> ${response.text}`);
+    if (response.text) {
+      last = response.text;
+      agent.log(`\nai> ${response.text}`);
+    }
     const reason =
       response.response_metadata.normalized_finish_reason ??
       response.response_metadata.finish_reason;
     if (reason === "length" || reason === "max_tokens")
-      write("\n! the answer was cut off at max_tokens");
+      agent.log("\n! the answer was cut off at max_tokens");
     if (reason === "refusal" || response.additional_kwargs.refusal)
-      write("\n! the model declined this one");
+      agent.log("\n! the model declined this one");
 
     if (calls.length === 0) {
-      return;
+      return last;
     }
 
-    messages.push(...(await runTools(calls, write, ask)));
+    messages.push(...(await runTools(calls, agent)));
   }
 }
 
 async function runTools(
   calls: ToolCall[],
-  write: typeof log,
-  ask?: typeof confirm,
+  agent: Agent,
 ): Promise<ToolMessage[]> {
   const results: ToolMessage[] = [];
   for (const call of calls) {
     if (!call.id) throw new Error(`Tool call ${call.name} is missing an id`);
-    write(`  ↳ ${call.name} ${JSON.stringify(call.args)}`);
+    agent.log(`  ↳ ${call.name} ${JSON.stringify(call.args)}`);
     try {
-      const output = await runTool(TOOLS, call.name, call.args, ask);
+      const output = await runTool(agent.tools, call.name, call.args, agent.ask);
       results.push(new ToolMessage({ content: output, tool_call_id: call.id }));
     } catch (error) {
+      if (error instanceof UsageError) throw error;
       const message = String(error);
-      write(`! ${message}`);
+      agent.log(`! ${message}`);
       results.push(
         new ToolMessage({
           content: message,

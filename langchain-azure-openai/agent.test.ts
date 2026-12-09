@@ -4,6 +4,8 @@ import { createServer } from "node:http";
 import { test } from "node:test";
 import { HumanMessage, isToolMessage, type BaseMessage } from "@langchain/core/messages";
 import { runAgent } from "./agent.js";
+import { SYSTEM, TOOLS } from "./coding.js";
+import { budget } from "./guardrails.js";
 
 test("agent executes a requested tool and sends its result back to the model", async () => {
   const requests: Array<{ messages: Array<Record<string, unknown>>; tools: Array<{ function: { name: string } }> }> = [];
@@ -68,7 +70,9 @@ test("agent executes a requested tool and sends its result back to the model", a
     process.env.LANGSMITH_TRACING = "false";
 
     const messages: BaseMessage[] = [new HumanMessage("Read package.json")];
-    await runAgent(messages, () => {}, async () => false);
+    await runAgent(messages, {
+      system: SYSTEM, tools: TOOLS, log: () => {}, ask: async () => false, budget: budget(),
+    });
 
     assert.equal(messages.length, 6);
     assert.equal(messages.at(-1)?.text, "I read the package file.");

@@ -2,6 +2,8 @@ import type { UsageMetadata } from "@langchain/core/messages";
 
 const MAX_RESULT = 12_000;
 
+export class UsageError extends Error {}
+
 export function fit(output: string): string {
   if (output.length <= MAX_RESULT) return output;
   return `${output.slice(0, MAX_RESULT)}\n[cut: ${
@@ -17,7 +19,7 @@ export function reportUsage(
     typeof value === "number" && Number.isFinite(value) && value >= 0;
 
   if (!usage) {
-    throw new Error(
+    throw new UsageError(
       "Model response is missing valid token usage (usage_metadata); cannot enforce the token budget.",
     );
   }
@@ -30,7 +32,7 @@ export function reportUsage(
     !validTokenCount(usage.total_tokens) && "total_tokens",
   ].filter((field): field is string => Boolean(field));
   if (invalidCounts.length > 0) {
-    throw new Error(
+    throw new UsageError(
       `Model response is missing valid token usage (${invalidCounts.join(
         ", ",
       )}); cannot enforce the token budget.`,
@@ -39,12 +41,12 @@ export function reportUsage(
 
   const output = usage.output_tokens ?? usage.total_tokens - usage.input_tokens;
   if (!validTokenCount(output)) {
-    throw new Error("Model response contains inconsistent token usage.");
+    throw new UsageError("Model response contains inconsistent token usage.");
   }
 
   const cached = usage.input_token_details?.cache_read ?? 0;
   if (!validTokenCount(cached)) {
-    throw new Error("Model response contains invalid cached token usage.");
+    throw new UsageError("Model response contains invalid cached token usage.");
   }
 
   write(
