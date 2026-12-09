@@ -30,7 +30,10 @@ const PRICE = { input: 0.1, cacheWrite: 0.125, cacheRead: 0.01, output: 0.5 };
 let spent = 0;
 
 // Print what one call cost, and return the tokens it used for the budget.
-export function cost(usage: Anthropic.Beta.BetaUsage) {
+export function cost(
+  usage: Anthropic.Beta.BetaUsage,
+  log: (line: string) => void,
+) {
   const prompt =
     usage.input_tokens +
     (usage.cache_creation_input_tokens ?? 0) +
@@ -44,7 +47,7 @@ export function cost(usage: Anthropic.Beta.BetaUsage) {
       step) /
     1e6;
   spent += dollars;
-  console.log(
+  log(
     `  · ${prompt} prompt tokens (${usage.cache_read_input_tokens ?? 0} cached), $${dollars.toFixed(4)}, $${spent.toFixed(4)} so far`,
   );
   return prompt + usage.output_tokens;
