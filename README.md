@@ -34,6 +34,12 @@ AZURE_HARNESS_PROVIDER=ollama OLLAMA_MODEL=granite4:tiny-h pnpm start:azureopena
 
 `AZURE_HARNESS_PROVIDER` 默认为 `azure`；`ollama` 模式不需要 Azure 凭据，`OLLAMA_MODEL` 默认为 `granite4:tiny-h`，`OLLAMA_URL` 默认为 `http://localhost:11434`。Ollama 模式沿用同一套工具、确认、phase 和共享预算；服务未返回有效 token 用量时同样停止。`MODEL` 仍只用于默认的 Anthropic 入口。
 
+### Phoenix 追踪
+
+LangChain 版本的 Phoenix 追踪默认关闭。启动本地 Phoenix 后，可通过 `.env` 设置 `PHOENIX_TRACING_ENABLED=true`，再运行 `pnpm start:azureopenai`；Azure 和 Ollama 模式均适用。默认导出到 `http://localhost:6006/v1/traces`，可用 `PHOENIX_COLLECTOR_ENDPOINT` 覆盖。导出失败会显示警告，但不会停止 agent。
+
+**隐私提示：**启用后会记录完整提示词、模型回复、代码、文件内容、工具参数和输出，可能包含敏感信息；请仅连接可信的 Phoenix 服务。完整内容也会增加存储和性能开销。正常退出时会尝试刷新 trace，强制终止或崩溃时可能丢失尚未导出的数据。
+
 ## Python Notebooks
 
 先安装 [uv](https://docs.astral.sh/uv/getting-started/installation/)，然后在仓库根目录运行：

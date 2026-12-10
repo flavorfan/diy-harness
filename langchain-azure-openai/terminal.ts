@@ -16,7 +16,6 @@ export async function prompt(): Promise<string> {
     return line;
   } catch (error) {
     spinner.stop();
-    if (error instanceof Error && error.name === "ExitPromptError") process.exit(0);
     throw error;
   }
 }
@@ -47,7 +46,6 @@ export async function confirm(question: string): Promise<boolean> {
     return yes;
   } catch (error) {
     spinner.stop();
-    if (error instanceof Error && error.name === "ExitPromptError") process.exit(0);
     throw error;
   }
 }

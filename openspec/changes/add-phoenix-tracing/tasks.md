@@ -3,9 +3,9 @@
 ## 1. 初始化与导出
 
 - [x] 1.1 添加兼容的 Phoenix/OpenInference 和 OpenTelemetry 依赖及锁文件；验证依赖安装与 TypeScript 类型检查。
-- [ ] 1.2 实现仅在 `PHOENIX_TRACING_ENABLED=true` 时启用的初始化、LangChain instrumentation 和 endpoint 配置；用隔离进程及本地接收器验证禁用、默认地址和自定义地址。
-- [ ] 1.3 实现导出/初始化失败的可见告警及正常退出时的有界刷新；用不可达和失败接收器验证 agent 继续运行且失败被报告。
-- [ ] 1.4 更新 `.env.example` 与 README，记录启动方式、开关、endpoint、完整内容和隐私风险；核对示例与实际配置一致。
+- [x] 1.2 实现仅在 `PHOENIX_TRACING_ENABLED=true` 时启用的初始化、LangChain instrumentation 和 endpoint 配置；用隔离进程及本地接收器验证禁用、默认地址和自定义地址。
+- [x] 1.3 实现导出/初始化失败的可见告警及正常退出时的有界刷新；用不可达和失败接收器验证 agent 继续运行且失败被报告。
+- [x] 1.4 更新 `.env.example` 与 README，记录启动方式、开关、endpoint、完整内容和隐私风险；核对示例与实际配置一致。
 
 ## 2. 回合与调用链
 

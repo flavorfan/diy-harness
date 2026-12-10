@@ -67,6 +67,7 @@ async function runTools(
       const output = await runTool(agent.tools, call.name, call.args, agent.ask);
       results.push(new ToolMessage({ content: output, tool_call_id: call.id }));
     } catch (error) {
+      if (error instanceof Error && error.name === "ExitPromptError") throw error;
       if (error instanceof UsageError) throw error;
       const message = String(error);
       agent.log(`! ${message}`);
