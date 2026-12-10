@@ -16,6 +16,6 @@
 
 ## 3. 集成验证
 
-- [ ] 3.1 使用本地模拟模型和接收器验证完整多回合及 phase 调用链，包括 Phoenix 不可用时的告警和继续执行。
-- [ ] 3.2 运行 `pnpm test:azureopenai` 与 `pnpm typecheck`，确认预算、确认、phase 隔离和现有功能没有回归。
-- [ ] 3.3 在可用的本地 Docker Phoenix 中验证一次实际 trace、session 关联和完整内容；若服务不可用，记录未验证项而不报告成功。
+- [x] 3.1 使用本地模拟模型和接收器验证完整多回合及 phase 调用链，包括 Phoenix 不可用时的告警和继续执行。
+- [x] 3.2 运行 `pnpm test:azureopenai` 与 `pnpm typecheck`，确认预算、确认、phase 隔离和现有功能没有回归。
+- [x] 3.3 在可用的本地 Docker Phoenix 中验证一次实际 trace、session 关联和完整内容；若服务不可用，记录未验证项而不报告成功。

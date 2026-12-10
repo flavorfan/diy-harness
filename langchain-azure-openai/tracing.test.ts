@@ -66,8 +66,8 @@ const runTurns = `
 `;
 
 test("turns have separate traces and a process-scoped session id", async () => {
-  const first = await child({}, runTurns);
-  const second = await child({}, runTurns);
+  const first = await child({ PHOENIX_TRACING_ENABLED: "true" }, runTurns);
+  const second = await child({ PHOENIX_TRACING_ENABLED: "true" }, runTurns);
   const spans = JSON.parse(first.stdout) as Array<{
     traceId: string; parent?: string; sessionId: string; input: string; output: string;
   }>;
@@ -79,6 +79,8 @@ test("turns have separate traces and a process-scoped session id", async () => {
   assert.equal(spans[0].parent, undefined);
   assert.equal(spans[1].parent, undefined);
   assert.deepEqual(spans.map(({ input, output }) => [input, output]), [["first", "one"], ["second", "two"]]);
+  const disabled = await child({ PHOENIX_TRACING_ENABLED: "false" }, runTurns);
+  assert.deepEqual(JSON.parse(disabled.stdout), []);
 });
 
 test("Phoenix tracing is opt-in and exports to the configured endpoint", async () => {

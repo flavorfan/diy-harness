@@ -21,6 +21,7 @@ export async function traceSpan(
   attributes: Attributes = {},
   parent?: Context,
 ): Promise<string> {
+  if (process.env.PHOENIX_TRACING_ENABLED !== "true") return run();
   const tracer = trace.getTracer("diy-harness");
   return tracer.startActiveSpan(name, {
     attributes: {
@@ -51,6 +52,7 @@ export async function traceSpan(
 }
 
 export function recordToolOutput(output: string): void {
+  if (process.env.PHOENIX_TRACING_ENABLED !== "true") return;
   trace.getActiveSpan()?.setAttribute("output.value", output);
 }
 

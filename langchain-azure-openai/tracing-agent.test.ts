@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { promisify } from "node:util";
@@ -25,15 +26,20 @@ const script = `
   import { runAgent } from "./langchain-azure-openai/agent.ts";
   import { lead } from "./langchain-azure-openai/phases.ts";
   import { tool } from "./langchain-azure-openai/tools.ts";
-  import { traceTurn } from "./langchain-azure-openai/tracing.ts";
+  import { initTracing, shutdownTracing, traceTurn } from "./langchain-azure-openai/tracing.ts";
   const exporter = new InMemorySpanExporter();
-  const provider = register({ spanProcessors: [new SimpleSpanProcessor(exporter)] });
-  new LangChainInstrumentation({ tracerProvider: provider }).manuallyInstrument(CallbackManager);
+  const provider = process.env.TRACE_EXPORT === "true"
+    ? initTracing()
+    : register({ spanProcessors: [new SimpleSpanProcessor(exporter)] });
+  if (process.env.TRACE_EXPORT !== "true")
+    new LangChainInstrumentation({ tracerProvider: provider }).manuallyInstrument(CallbackManager);
   const tools = [tool("read_demo", "Read synthetic content", { path: "path" }, async () => "A".repeat(13000) + "END-RAW")];
-  const history = [new HumanMessage("first turn")];
-  await traceTurn("first turn", () => runAgent(history, lead("system", tools, () => {})));
-  history.push(new HumanMessage("second turn"));
-  await traceTurn("second turn", () => runAgent(history, lead("system", tools, () => {})));
+  const first = (process.env.TRACE_MARKER ?? "") + "first turn";
+  const second = (process.env.TRACE_MARKER ?? "") + "second turn";
+  const history = [new HumanMessage(first)];
+  await traceTurn(first, () => runAgent(history, lead("system", tools, () => {})));
+  history.push(new HumanMessage(second));
+  await traceTurn(second, () => runAgent(history, lead("system", tools, () => {})));
   const spans = exporter.getFinishedSpans().map((span) => ({
     name: span.name,
     id: span.spanContext().spanId,
@@ -43,7 +49,7 @@ const script = `
     status: span.status,
   }));
   console.log(JSON.stringify(spans));
-  await provider.shutdown();
+  await shutdownTracing(provider);
 `;
 
 for (const provider of ["azure", "ollama"] as const) {
@@ -89,6 +95,9 @@ for (const provider of ["azure", "ollama"] as const) {
       const result = await execFileAsync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], {
         env: {
           ...process.env,
+          TRACE_EXPORT: "false",
+          TRACE_MARKER: "",
+          PHOENIX_TRACING_ENABLED: "true",
           AZURE_HARNESS_PROVIDER: provider,
           AZURE_OPENAI_ENDPOINT: endpoint,
           AZURE_OPENAI_BASE_PATH: "",
@@ -123,6 +132,97 @@ for (const provider of ["azure", "ollama"] as const) {
       const phaseMessages = JSON.stringify(requests[2].messages);
       assert.match(phaseMessages, /\[cut:/);
       assert.doesNotMatch(phaseMessages, /END-RAW/);
+
+      const batches: Buffer[] = [];
+      const collector = createServer(async (req, res) => {
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) chunks.push(Buffer.from(chunk));
+        batches.push(Buffer.concat(chunks));
+        res.writeHead(200).end();
+      });
+      collector.listen(0, "127.0.0.1");
+      await once(collector, "listening");
+      const collectorAddress = collector.address();
+      assert.ok(collectorAddress && typeof collectorAddress !== "string");
+      requests.length = 0;
+      try {
+        await execFileAsync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], {
+          env: {
+            ...process.env,
+            AZURE_HARNESS_PROVIDER: provider,
+            AZURE_OPENAI_ENDPOINT: endpoint,
+            AZURE_OPENAI_BASE_PATH: "",
+            AZURE_OPENAI_API_KEY: "test-key",
+            AZURE_OPENAI_API_VERSION: "2024-02-01",
+            OLLAMA_URL: endpoint,
+            OLLAMA_MODEL: "test",
+            LANGSMITH_TRACING: "false",
+            TRACE_EXPORT: "true",
+            PHOENIX_TRACING_ENABLED: "true",
+            PHOENIX_COLLECTOR_ENDPOINT: `http://127.0.0.1:${collectorAddress.port}/v1/traces`,
+          },
+          timeout: 15_000,
+          maxBuffer: 2_000_000,
+        });
+        const payload = Buffer.concat(batches);
+        for (const value of ["agent.turn", "agent.lead", "run_phase", "agent.phase", "read_demo", "session.id", "first turn", "second turn", "END-RAW"]) {
+          assert.ok(payload.includes(Buffer.from(value)), `missing ${value}`);
+        }
+        assert.equal(requests.length, 5);
+      } finally {
+        collector.close();
+        await once(collector, "close");
+      }
+
+      if (provider === "azure" && process.env.PHOENIX_LIVE_VERIFY === "true") {
+        const marker = `phoenix-integration-${randomUUID()}-`;
+        requests.length = 0;
+        await execFileAsync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], {
+          env: {
+            ...process.env,
+            AZURE_HARNESS_PROVIDER: provider,
+            AZURE_OPENAI_ENDPOINT: endpoint,
+            AZURE_OPENAI_BASE_PATH: "",
+            AZURE_OPENAI_API_KEY: "test-key",
+            AZURE_OPENAI_API_VERSION: "2024-02-01",
+            LANGSMITH_TRACING: "false",
+            TRACE_EXPORT: "true",
+            TRACE_MARKER: marker,
+            PHOENIX_TRACING_ENABLED: "true",
+            PHOENIX_COLLECTOR_ENDPOINT: "http://localhost:6006/v1/traces",
+          },
+          timeout: 15_000,
+          maxBuffer: 2_000_000,
+        });
+        type PhoenixSpan = {
+          name: string;
+          span_kind: string;
+          context: { trace_id: string; span_id: string };
+          parent_id: string | null;
+          attributes: Record<string, unknown>;
+        };
+        let all: PhoenixSpan[] = [];
+        for (let attempt = 0; attempt < 20; attempt++) {
+          const response = await fetch("http://localhost:6006/v1/projects/diy-harness/spans?limit=100");
+          assert.ok(response.ok, `Phoenix returned ${response.status}`);
+          const body = await response.json() as { data: PhoenixSpan[] };
+          all = body.data;
+          if (all.filter((span) => span.name === "agent.turn" && String(span.attributes["input.value"]).startsWith(marker)).length === 2) break;
+          await new Promise((resolve) => setTimeout(resolve, 200));
+        }
+        const turns = all.filter((span) => span.name === "agent.turn" && String(span.attributes["input.value"]).startsWith(marker));
+        assert.equal(turns.length, 2, "both synthetic turns should be available in Phoenix");
+        assert.notEqual(turns[0].context.trace_id, turns[1].context.trace_id);
+        assert.equal(turns[0].attributes["session.id"], turns[1].attributes["session.id"]);
+        const first = turns.find((span) => span.attributes["input.value"] === `${marker}first turn`);
+        assert.ok(first);
+        const trace = all.filter((span) => span.context.trace_id === first.context.trace_id);
+        assert.ok(trace.some((span) => span.name === "agent.phase"), "phase span missing");
+        assert.ok(trace.some((span) => span.name === "read_demo" && span.attributes["output.value"] === `${"A".repeat(13000)}END-RAW`), "full tool output missing");
+        assert.ok(trace.some((span) => span.name === "agent.turn" && span.attributes["output.value"] === "lead result"), "full turn output missing");
+        assert.ok(trace.some((span) => span.span_kind === "LLM" && String(span.attributes["input.value"]).includes(marker)), "model input missing");
+        assert.ok(trace.some((span) => span.span_kind === "LLM" && String(span.attributes["output.value"]).includes("lead result")), "model output missing");
+      }
     } finally {
       server.close();
       await once(server, "close");
@@ -190,6 +290,7 @@ test("refused tools, tool errors, and model errors preserve behavior and record 
     const result = await execFileAsync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", errorScript], {
       env: {
         ...process.env,
+        PHOENIX_TRACING_ENABLED: "true",
         AZURE_HARNESS_PROVIDER: "azure",
         AZURE_OPENAI_ENDPOINT: `http://127.0.0.1:${address.port}`,
         AZURE_OPENAI_BASE_PATH: "",
