@@ -3,6 +3,7 @@ import { z } from "zod";
 import { fit } from "./context.js";
 import { gate } from "./guardrails.js";
 import type { confirm } from "./terminal.js";
+import { recordToolOutput } from "./tracing.js";
 
 export type Input = Record<string, string>;
 
@@ -36,5 +37,6 @@ export async function runTool(
   const result = await found.invoke(parsed);
   if (typeof result !== "string")
     throw new Error(`Tool ${name} returned a non-string result`);
+  recordToolOutput(result);
   return fit(result);
 }

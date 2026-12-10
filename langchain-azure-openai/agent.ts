@@ -6,6 +6,7 @@ import type { budget } from "./guardrails.js";
 import { getLLM } from "./llm.js";
 import type { confirm, log } from "./terminal.js";
 import { runTool, type Tool } from "./tools.js";
+import { traceSpan } from "./tracing.js";
 
 export type Agent = {
   system: string;
@@ -13,12 +14,19 @@ export type Agent = {
   log: typeof log;
   ask?: typeof confirm;
   budget: ReturnType<typeof budget>;
+  kind?: "lead" | "phase";
 };
 
 export async function runAgent(
   messages: BaseMessage[],
   agent: Agent,
 ): Promise<string> {
+  return traceSpan(`agent.${agent.kind ?? "lead"}`, "CHAIN", () => JSON.stringify(messages), async () => {
+    return runLoop(messages, agent);
+  });
+}
+
+async function runLoop(messages: BaseMessage[], agent: Agent): Promise<string> {
   const llm = getLLM();
   const model = llm.bindTools(agent.tools);
   const used = agent.budget;
@@ -64,7 +72,9 @@ async function runTools(
     if (!call.id) throw new Error(`Tool call ${call.name} is missing an id`);
     agent.log(`  ↳ ${call.name} ${JSON.stringify(call.args)}`);
     try {
-      const output = await runTool(agent.tools, call.name, call.args, agent.ask);
+      const output = await traceSpan(call.name, "TOOL", JSON.stringify(call.args), () =>
+        runTool(agent.tools, call.name, call.args, agent.ask),
+      );
       results.push(new ToolMessage({ content: output, tool_call_id: call.id }));
     } catch (error) {
       if (error instanceof Error && error.name === "ExitPromptError") throw error;

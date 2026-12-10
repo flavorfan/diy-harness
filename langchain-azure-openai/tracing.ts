@@ -1,10 +1,58 @@
 import { LangChainInstrumentation } from "@arizeai/openinference-instrumentation-langchain";
 import { OTLPTraceExporter, register, type NodeTracerProvider } from "@arizeai/phoenix-otel";
 import * as CallbackManager from "@langchain/core/callbacks/manager";
+import { context, ROOT_CONTEXT, SpanStatusCode, trace, type Attributes, type Context } from "@opentelemetry/api";
 import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { randomUUID } from "node:crypto";
 
 const DEFAULT_ENDPOINT = "http://localhost:6006/v1/traces";
 const SHUTDOWN_TIMEOUT_MS = 3_000;
+const sessionId = randomUUID();
+
+export async function traceTurn(input: string, run: () => Promise<string>): Promise<string> {
+  return traceSpan("agent.turn", "CHAIN", input, run, { "session.id": sessionId }, ROOT_CONTEXT);
+}
+
+export async function traceSpan(
+  name: string,
+  kind: "CHAIN" | "TOOL",
+  input: string | (() => string),
+  run: () => Promise<string>,
+  attributes: Attributes = {},
+  parent?: Context,
+): Promise<string> {
+  const tracer = trace.getTracer("diy-harness");
+  return tracer.startActiveSpan(name, {
+    attributes: {
+      "openinference.span.kind": kind,
+      ...attributes,
+    },
+  }, parent ?? context.active(), async (span) => {
+    try {
+      if (span.isRecording()) {
+        try {
+          span.setAttribute("input.value", typeof input === "function" ? input() : input);
+        } catch (error) {
+          console.warn(`! Phoenix trace input serialization failed: ${String(error)}`);
+        }
+      }
+      const output = await run();
+      if (kind !== "TOOL") span.setAttribute("output.value", output);
+      span.setStatus({ code: SpanStatusCode.OK });
+      return output;
+    } catch (error) {
+      span.setStatus({ code: SpanStatusCode.ERROR, message: String(error) });
+      if (error instanceof Error) span.recordException(error);
+      throw error;
+    } finally {
+      span.end();
+    }
+  });
+}
+
+export function recordToolOutput(output: string): void {
+  trace.getActiveSpan()?.setAttribute("output.value", output);
+}
 
 export function initTracing(): NodeTracerProvider | undefined {
   if (process.env.PHOENIX_TRACING_ENABLED !== "true") return undefined;

@@ -46,6 +46,41 @@ const runAgentWithTracing = `
   await shutdownTracing(provider);
 `;
 
+const runTurns = `
+  import { register } from "@arizeai/phoenix-otel";
+  import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace-base";
+  import { traceTurn } from "./langchain-azure-openai/tracing.ts";
+  const exporter = new InMemorySpanExporter();
+  const provider = register({ spanProcessors: [new SimpleSpanProcessor(exporter)] });
+  await traceTurn("first", async () => "one");
+  await traceTurn("second", async () => "two");
+  const spans = exporter.getFinishedSpans().map((span) => ({
+    traceId: span.spanContext().traceId,
+    parent: span.parentSpanContext?.spanId,
+    sessionId: span.attributes["session.id"],
+    input: span.attributes["input.value"],
+    output: span.attributes["output.value"],
+  }));
+  console.log(JSON.stringify(spans));
+  await provider.shutdown();
+`;
+
+test("turns have separate traces and a process-scoped session id", async () => {
+  const first = await child({}, runTurns);
+  const second = await child({}, runTurns);
+  const spans = JSON.parse(first.stdout) as Array<{
+    traceId: string; parent?: string; sessionId: string; input: string; output: string;
+  }>;
+  const other = JSON.parse(second.stdout) as Array<{ sessionId: string }>;
+  assert.equal(spans.length, 2);
+  assert.notEqual(spans[0].traceId, spans[1].traceId);
+  assert.equal(spans[0].sessionId, spans[1].sessionId);
+  assert.notEqual(spans[0].sessionId, other[0].sessionId);
+  assert.equal(spans[0].parent, undefined);
+  assert.equal(spans[1].parent, undefined);
+  assert.deepEqual(spans.map(({ input, output }) => [input, output]), [["first", "one"], ["second", "two"]]);
+});
+
 test("Phoenix tracing is opt-in and exports to the configured endpoint", async () => {
   const received: Buffer[] = [];
   const paths: string[] = [];

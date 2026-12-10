@@ -27,6 +27,7 @@ export function lead(
       ),
     ask,
     budget: used,
+    kind: "phase",
   };
   const runPhase = tool(
     "run_phase",
